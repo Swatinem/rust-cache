@@ -4,7 +4,7 @@ import { promisify } from "util";
 
 import { cleanBin, cleanGit, cleanRegistry, cleanTargetDir } from "./cleanup.js";
 import { CacheConfig, isCacheUpToDate } from "./config.js";
-import { getCacheProvider, reportError } from "./utils.js";
+import { getCacheMode, getCacheProvider, hasCachePermission, reportError } from "./utils.js";
 
 process.on("uncaughtException", (e) => {
   core.error(e.message);
@@ -19,6 +19,11 @@ async function run() {
   const save = core.getInput("save-if").toLowerCase() || "true";
 
   if (!(cacheProvider.cache.isFeatureAvailable() && save === "true")) {
+    return;
+  }
+
+  if (!hasCachePermission(cacheProvider, "write")) {
+    core.info(`Cache save skipped: the effective cache-mode '${getCacheMode()}' does not permit writes.`);
     return;
   }
 

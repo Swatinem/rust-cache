@@ -34967,15 +34967,37 @@ async function getCmdOutput(cmdFormat, cmd, options = {}) {
     }
     return stdout;
 }
+function getCacheMode() {
+    return (process.env["ACTIONS_CACHE_MODE"] || "").trim().toLowerCase();
+}
+// The runner exposes the effective GitHub cache permissions to actions:
+// https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#controlling-cache-access-with-cache-mode
+function hasCachePermission(provider, permission) {
+    if (provider.name !== "github")
+        return true;
+    switch (getCacheMode()) {
+        case "none":
+            return false;
+        case "read":
+            return permission === "read";
+        case "write":
+            return true;
+        case "write-only":
+            return permission === "write";
+        default:
+            // Match the GitHub cache toolkit's permissive fallback for unknown modes.
+            return true;
+    }
+}
 async function getCacheProvider() {
     const cacheProvider = getInput("cache-provider");
     let cache;
     switch (cacheProvider) {
         case "github":
-            cache = await import('./cache-BqdT1UO_.js');
+            cache = await import('./cache-YGF-ZoDs.js');
             break;
         case "warpbuild":
-            cache = await import('./cache-DOeVf6hi.js').then(function (n) { return n.c; });
+            cache = await import('./cache-PcMzr-tp.js').then(function (n) { return n.c; });
             break;
         default:
             throw new Error(`The \`cache-provider\` \`${cacheProvider}\` is not valid.`);
@@ -35714,4 +35736,4 @@ async function rmRF(dirName) {
     await rmRF$1(dirName);
 }
 
-export { getAugmentedNamespace as A, BearerCredentialHandler as B, CacheConfig as C, HttpCodes as H, getInput as a, exportVariable as b, cleanTargetDir as c, isCacheUpToDate as d, error as e, debug as f, getCacheProvider as g, cleanRegistry as h, info as i, cleanBin as j, cleanGit as k, create as l, mkdirP as m, exec as n, warning as o, HttpClientError as p, HttpClient as q, reportError as r, setOutput as s, isDebug as t, setSecret as u, rmRF$1 as v, which as w, commonjsGlobal as x, requireTunnel as y, getDefaultExportFromCjs as z };
+export { requireTunnel as A, BearerCredentialHandler as B, CacheConfig as C, getDefaultExportFromCjs as D, getAugmentedNamespace as E, HttpCodes as H, getCacheMode as a, getInput as b, exportVariable as c, cleanTargetDir as d, error as e, isCacheUpToDate as f, getCacheProvider as g, hasCachePermission as h, info as i, debug as j, cleanRegistry as k, cleanBin as l, cleanGit as m, mkdirP as n, create as o, exec as p, warning as q, reportError as r, setOutput as s, HttpClientError as t, HttpClient as u, isDebug as v, which as w, setSecret as x, rmRF$1 as y, commonjsGlobal as z };
