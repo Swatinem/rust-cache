@@ -16,7 +16,7 @@ jobs:
 
       - run: rustup toolchain install stable --profile minimal --no-self-update
 
-      - uses: ./
+      - uses: $/
         with:
           workspaces: tests
           shared-key: cache-mode-seed-${{ github.run_id }}-${{ github.run_attempt }}
@@ -38,7 +38,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --no-self-update
 
       - id: seeded-cache
-        uses: ./
+        uses: $/
         with:
           workspaces: tests
           shared-key: cache-mode-seed-${{ github.run_id }}-${{ github.run_attempt }}
@@ -52,7 +52,7 @@ jobs:
           exit 1
 
       - id: cache
-        uses: ./
+        uses: $/
         with:
           workspaces: tests
           shared-key: cache-mode-write-only-${{ github.run_id }}-${{ github.run_attempt }}
@@ -80,7 +80,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --no-self-update
 
       - id: seeded-cache
-        uses: ./
+        uses: $/
         with:
           workspaces: tests
           shared-key: cache-mode-seed-${{ github.run_id }}-${{ github.run_attempt }}
@@ -94,7 +94,7 @@ jobs:
           exit 1
 
       - id: cache
-        uses: ./
+        uses: $/
         with:
           workspaces: tests
           shared-key: cache-mode-read-${{ github.run_id }}-${{ github.run_attempt }}
@@ -122,7 +122,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --no-self-update
 
       - id: seeded-cache
-        uses: ./
+        uses: $/
         with:
           workspaces: tests
           shared-key: cache-mode-seed-${{ github.run_id }}-${{ github.run_attempt }}
@@ -136,7 +136,7 @@ jobs:
           exit 1
 
       - id: cache
-        uses: ./
+        uses: $/
         with:
           workspaces: tests
           shared-key: cache-mode-none-${{ github.run_id }}-${{ github.run_attempt }}
@@ -164,7 +164,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --no-self-update
 
       - id: write-only-cache
-        uses: ./
+        uses: $/
         with:
           workspaces: tests
           shared-key: cache-mode-write-only-${{ github.run_id }}-${{ github.run_attempt }}
@@ -178,7 +178,7 @@ jobs:
           exit 1
 
       - id: read-cache
-        uses: ./
+        uses: $/
         with:
           workspaces: tests
           shared-key: cache-mode-read-${{ github.run_id }}-${{ github.run_attempt }}
@@ -193,7 +193,7 @@ jobs:
           exit 1
 
       - id: none-cache
-        uses: ./
+        uses: $/
         with:
           workspaces: tests
           shared-key: cache-mode-none-${{ github.run_id }}-${{ github.run_attempt }}

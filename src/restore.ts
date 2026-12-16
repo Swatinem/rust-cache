@@ -42,15 +42,15 @@ async function run() {
     core.info("");
 
     const key = config.cacheKey;
-    // Pass a copy of cachePaths to avoid mutating the original array as reported by:
-    // https://github.com/actions/toolkit/pull/1378
-    // TODO: remove this once the underlying bug is fixed.
     if (!canRead) {
       core.info(`Cache restore skipped: the effective cache-mode '${getCacheMode()}' does not permit reads.`);
       config.saveState();
       setCacheHitOutput(false);
     } else {
       core.info(`... ${lookupOnly ? "Checking" : "Restoring"} cache ...`);
+      // Pass a copy of cachePaths to avoid mutating the original array as reported by:
+      // https://github.com/actions/toolkit/pull/1378
+      // TODO: remove this once the underlying bug is fixed.
       const restoreKey = await cacheProvider.cache.restoreCache(config.cachePaths.slice(), key, [config.restoreKey], {
         lookupOnly,
       });
