@@ -1,4 +1,4 @@
-import { e as error, g as getCacheProvider, a as getInput, d as isCacheUpToDate, i as info, C as CacheConfig, c as cleanTargetDir, f as debug, h as cleanRegistry, j as cleanBin, k as cleanGit, r as reportError } from './cleanup-ChjhZSHu.js';
+import { e as error, g as getCacheProvider, b as getInput, h as hasCachePermission, i as info, a as getCacheMode, f as isCacheUpToDate, C as CacheConfig, d as cleanTargetDir, j as debug, k as cleanRegistry, l as cleanBin, m as cleanGit, r as reportError } from './cleanup-BrxITMhP.js';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import 'os';
@@ -44,6 +44,10 @@ async function run() {
     const cacheProvider = await getCacheProvider();
     const save = getInput("save-if").toLowerCase() || "true";
     if (!(cacheProvider.cache.isFeatureAvailable() && save === "true")) {
+        return;
+    }
+    if (!hasCachePermission(cacheProvider, "write")) {
+        info(`Cache save skipped: the effective cache-mode '${getCacheMode()}' does not permit writes.`);
         return;
     }
     try {

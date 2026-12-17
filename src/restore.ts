@@ -2,7 +2,7 @@ import * as core from "@actions/core";
 
 import { cleanTargetDir } from "./cleanup.js";
 import { CacheConfig } from "./config.js";
-import { getCacheProvider, reportError } from "./utils.js";
+import { getCacheMode, getCacheProvider, hasCachePermission, reportError } from "./utils.js";
 
 process.on("uncaughtException", (e) => {
   core.error(e.message);
@@ -15,6 +15,14 @@ async function run() {
   const cacheProvider = await getCacheProvider();
 
   if (!cacheProvider.cache.isFeatureAvailable()) {
+    setCacheHitOutput(false);
+    return;
+  }
+
+  const canRead = hasCachePermission(cacheProvider, "read");
+  const canWrite = hasCachePermission(cacheProvider, "write");
+  if (!canRead && !canWrite) {
+    core.info(`Cache restore skipped: the effective cache-mode '${getCacheMode()}' does not permit reads or writes.`);
     setCacheHitOutput(false);
     return;
   }
@@ -33,38 +41,44 @@ async function run() {
     config.printInfo(cacheProvider);
     core.info("");
 
-    core.info(`... ${lookupOnly ? "Checking" : "Restoring"} cache ...`);
     const key = config.cacheKey;
-    // Pass a copy of cachePaths to avoid mutating the original array as reported by:
-    // https://github.com/actions/toolkit/pull/1378
-    // TODO: remove this once the underlying bug is fixed.
-    const restoreKey = await cacheProvider.cache.restoreCache(config.cachePaths.slice(), key, [config.restoreKey], {
-      lookupOnly,
-    });
-    if (restoreKey) {
-      const match =
-        restoreKey.localeCompare(key, undefined, {
-          sensitivity: "accent",
-        }) === 0;
-      core.info(`${lookupOnly ? "Found" : "Restored from"} cache key "${restoreKey}" full match: ${match}.`);
-      if (!match) {
-        // pre-clean the target directory on cache mismatch
-        for (const workspace of config.workspaces) {
-          try {
-            await cleanTargetDir(workspace.target, [], true);
-          } catch {}
+    if (!canRead) {
+      core.info(`Cache restore skipped: the effective cache-mode '${getCacheMode()}' does not permit reads.`);
+      config.saveState();
+      setCacheHitOutput(false);
+    } else {
+      core.info(`... ${lookupOnly ? "Checking" : "Restoring"} cache ...`);
+      // Pass a copy of cachePaths to avoid mutating the original array as reported by:
+      // https://github.com/actions/toolkit/pull/1378
+      // TODO: remove this once the underlying bug is fixed.
+      const restoreKey = await cacheProvider.cache.restoreCache(config.cachePaths.slice(), key, [config.restoreKey], {
+        lookupOnly,
+      });
+      if (restoreKey) {
+        const match =
+          restoreKey.localeCompare(key, undefined, {
+            sensitivity: "accent",
+          }) === 0;
+        core.info(`${lookupOnly ? "Found" : "Restored from"} cache key "${restoreKey}" full match: ${match}.`);
+        if (!match) {
+          // pre-clean the target directory on cache mismatch
+          for (const workspace of config.workspaces) {
+            try {
+              await cleanTargetDir(workspace.target, [], true);
+            } catch {}
+          }
+
+          // We restored the cache but it is not a full match.
+          config.saveState();
         }
 
-        // We restored the cache but it is not a full match.
+        setCacheHitOutput(match);
+      } else {
+        core.info("No cache found.");
         config.saveState();
+
+        setCacheHitOutput(false);
       }
-
-      setCacheHitOutput(match);
-    } else {
-      core.info("No cache found.");
-      config.saveState();
-
-      setCacheHitOutput(false);
     }
   } catch (e) {
     setCacheHitOutput(false);

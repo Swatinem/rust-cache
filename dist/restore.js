@@ -1,4 +1,4 @@
-import { e as error, g as getCacheProvider, a as getInput, b as exportVariable, C as CacheConfig, i as info, c as cleanTargetDir, r as reportError, s as setOutput } from './cleanup-ChjhZSHu.js';
+import { e as error, g as getCacheProvider, h as hasCachePermission, i as info, a as getCacheMode, b as getInput, c as exportVariable, C as CacheConfig, d as cleanTargetDir, r as reportError, s as setOutput } from './cleanup-BrxITMhP.js';
 import 'os';
 import 'crypto';
 import 'fs';
@@ -46,6 +46,13 @@ async function run() {
         setCacheHitOutput(false);
         return;
     }
+    const canRead = hasCachePermission(cacheProvider, "read");
+    const canWrite = hasCachePermission(cacheProvider, "write");
+    if (!canRead && !canWrite) {
+        info(`Cache restore skipped: the effective cache-mode '${getCacheMode()}' does not permit reads or writes.`);
+        setCacheHitOutput(false);
+        return;
+    }
     try {
         var cacheOnFailure = getInput("cache-on-failure").toLowerCase();
         if (cacheOnFailure !== "true") {
@@ -57,36 +64,43 @@ async function run() {
         const config = await CacheConfig.new();
         config.printInfo(cacheProvider);
         info("");
-        info(`... ${lookupOnly ? "Checking" : "Restoring"} cache ...`);
         const key = config.cacheKey;
-        // Pass a copy of cachePaths to avoid mutating the original array as reported by:
-        // https://github.com/actions/toolkit/pull/1378
-        // TODO: remove this once the underlying bug is fixed.
-        const restoreKey = await cacheProvider.cache.restoreCache(config.cachePaths.slice(), key, [config.restoreKey], {
-            lookupOnly,
-        });
-        if (restoreKey) {
-            const match = restoreKey.localeCompare(key, undefined, {
-                sensitivity: "accent",
-            }) === 0;
-            info(`${lookupOnly ? "Found" : "Restored from"} cache key "${restoreKey}" full match: ${match}.`);
-            if (!match) {
-                // pre-clean the target directory on cache mismatch
-                for (const workspace of config.workspaces) {
-                    try {
-                        await cleanTargetDir(workspace.target, [], true);
-                    }
-                    catch { }
-                }
-                // We restored the cache but it is not a full match.
-                config.saveState();
-            }
-            setCacheHitOutput(match);
-        }
-        else {
-            info("No cache found.");
+        if (!canRead) {
+            info(`Cache restore skipped: the effective cache-mode '${getCacheMode()}' does not permit reads.`);
             config.saveState();
             setCacheHitOutput(false);
+        }
+        else {
+            info(`... ${lookupOnly ? "Checking" : "Restoring"} cache ...`);
+            // Pass a copy of cachePaths to avoid mutating the original array as reported by:
+            // https://github.com/actions/toolkit/pull/1378
+            // TODO: remove this once the underlying bug is fixed.
+            const restoreKey = await cacheProvider.cache.restoreCache(config.cachePaths.slice(), key, [config.restoreKey], {
+                lookupOnly,
+            });
+            if (restoreKey) {
+                const match = restoreKey.localeCompare(key, undefined, {
+                    sensitivity: "accent",
+                }) === 0;
+                info(`${lookupOnly ? "Found" : "Restored from"} cache key "${restoreKey}" full match: ${match}.`);
+                if (!match) {
+                    // pre-clean the target directory on cache mismatch
+                    for (const workspace of config.workspaces) {
+                        try {
+                            await cleanTargetDir(workspace.target, [], true);
+                        }
+                        catch { }
+                    }
+                    // We restored the cache but it is not a full match.
+                    config.saveState();
+                }
+                setCacheHitOutput(match);
+            }
+            else {
+                info("No cache found.");
+                config.saveState();
+                setCacheHitOutput(false);
+            }
         }
     }
     catch (e) {

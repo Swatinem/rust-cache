@@ -50,6 +50,29 @@ export interface CacheProvider {
   cache: GhCache;
 }
 
+export function getCacheMode(): string {
+  return (process.env["ACTIONS_CACHE_MODE"] || "").trim().toLowerCase();
+}
+
+// The runner exposes the effective GitHub cache permissions to actions:
+// https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#controlling-cache-access-with-cache-mode
+export function hasCachePermission(provider: CacheProvider, permission: "read" | "write"): boolean {
+  if (provider.name !== "github") return true;
+  switch (getCacheMode()) {
+    case "none":
+      return false;
+    case "read":
+      return permission === "read";
+    case "write":
+      return true;
+    case "write-only":
+      return permission === "write";
+    default:
+      // Match the GitHub cache toolkit's permissive fallback for unknown modes.
+      return true;
+  }
+}
+
 export async function getCacheProvider(): Promise<CacheProvider> {
   const cacheProvider = core.getInput("cache-provider");
   let cache: GhCache;

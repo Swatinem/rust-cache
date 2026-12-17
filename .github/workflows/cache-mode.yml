@@ -1,0 +1,208 @@
+name: cache-mode
+
+on: [push, pull_request]
+
+permissions: {}
+
+jobs:
+  seed:
+    if: github.repository == 'Swatinem/rust-cache'
+    runs-on: ubuntu-latest
+    cache-mode: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+
+      - uses: $/
+        with:
+          workspaces: tests
+          shared-key: cache-mode-seed-${{ github.run_id }}-${{ github.run_attempt }}
+          add-rust-environment-hash-key: "false"
+
+      - run: cargo check
+        working-directory: tests
+
+  write-only:
+    if: github.repository == 'Swatinem/rust-cache'
+    needs: seed
+    runs-on: ubuntu-latest
+    cache-mode: write-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+
+      - id: seeded-cache
+        uses: $/
+        with:
+          workspaces: tests
+          shared-key: cache-mode-seed-${{ github.run_id }}-${{ github.run_attempt }}
+          add-rust-environment-hash-key: "false"
+          save-if: "false"
+
+      - name: Verify the existing cache was not restored
+        if: steps.seeded-cache.outputs.cache-hit != 'false'
+        run: |
+          echo "The write-only job unexpectedly restored the seeded cache." >&2
+          exit 1
+
+      - id: cache
+        uses: $/
+        with:
+          workspaces: tests
+          shared-key: cache-mode-write-only-${{ github.run_id }}-${{ github.run_attempt }}
+          add-rust-environment-hash-key: "false"
+
+      - name: Verify the restore was skipped
+        if: steps.cache.outputs.cache-hit != 'false'
+        run: |
+          echo "The write-only job unexpectedly reported a cache hit." >&2
+          exit 1
+
+      - run: cargo check
+        working-directory: tests
+
+  read:
+    if: github.repository == 'Swatinem/rust-cache'
+    needs: seed
+    runs-on: ubuntu-latest
+    cache-mode: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+
+      - id: seeded-cache
+        uses: $/
+        with:
+          workspaces: tests
+          shared-key: cache-mode-seed-${{ github.run_id }}-${{ github.run_attempt }}
+          add-rust-environment-hash-key: "false"
+          save-if: "false"
+
+      - name: Verify the seeded cache exists
+        if: steps.seeded-cache.outputs.cache-hit != 'true'
+        run: |
+          echo "The seeded cache could not be restored." >&2
+          exit 1
+
+      - id: cache
+        uses: $/
+        with:
+          workspaces: tests
+          shared-key: cache-mode-read-${{ github.run_id }}-${{ github.run_attempt }}
+          add-rust-environment-hash-key: "false"
+
+      - name: Verify the new key missed
+        if: steps.cache.outputs.cache-hit != 'false'
+        run: |
+          echo "The read job unexpectedly reported a cache hit for a new key." >&2
+          exit 1
+
+      - run: cargo check
+        working-directory: tests
+
+  none:
+    if: github.repository == 'Swatinem/rust-cache'
+    needs: seed
+    runs-on: ubuntu-latest
+    cache-mode: none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+
+      - id: seeded-cache
+        uses: $/
+        with:
+          workspaces: tests
+          shared-key: cache-mode-seed-${{ github.run_id }}-${{ github.run_attempt }}
+          add-rust-environment-hash-key: "false"
+          save-if: "false"
+
+      - name: Verify the existing cache was not restored
+        if: steps.seeded-cache.outputs.cache-hit != 'false'
+        run: |
+          echo "The none job unexpectedly restored the seeded cache." >&2
+          exit 1
+
+      - id: cache
+        uses: $/
+        with:
+          workspaces: tests
+          shared-key: cache-mode-none-${{ github.run_id }}-${{ github.run_attempt }}
+          add-rust-environment-hash-key: "false"
+
+      - name: Verify the restore was skipped
+        if: steps.cache.outputs.cache-hit != 'false'
+        run: |
+          echo "The none job unexpectedly reported a cache hit." >&2
+          exit 1
+
+      - run: cargo check
+        working-directory: tests
+
+  verify:
+    if: github.repository == 'Swatinem/rust-cache'
+    needs: [write-only, read, none]
+    runs-on: ubuntu-latest
+    cache-mode: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+
+      - id: write-only-cache
+        uses: $/
+        with:
+          workspaces: tests
+          shared-key: cache-mode-write-only-${{ github.run_id }}-${{ github.run_attempt }}
+          add-rust-environment-hash-key: "false"
+          save-if: "false"
+
+      - name: Verify the write-only job saved a cache
+        if: steps.write-only-cache.outputs.cache-hit != 'true'
+        run: |
+          echo "The cache created by the write-only job could not be restored." >&2
+          exit 1
+
+      - id: read-cache
+        uses: $/
+        with:
+          workspaces: tests
+          shared-key: cache-mode-read-${{ github.run_id }}-${{ github.run_attempt }}
+          add-rust-environment-hash-key: "false"
+          lookup-only: "true"
+          save-if: "false"
+
+      - name: Verify the read job did not save a cache
+        if: steps.read-cache.outputs.cache-hit != 'false'
+        run: |
+          echo "The read job unexpectedly saved a cache." >&2
+          exit 1
+
+      - id: none-cache
+        uses: $/
+        with:
+          workspaces: tests
+          shared-key: cache-mode-none-${{ github.run_id }}-${{ github.run_attempt }}
+          add-rust-environment-hash-key: "false"
+          lookup-only: "true"
+          save-if: "false"
+
+      - name: Verify the none job did not save a cache
+        if: steps.none-cache.outputs.cache-hit != 'false'
+        run: |
+          echo "The none job unexpectedly saved a cache." >&2
+          exit 1
